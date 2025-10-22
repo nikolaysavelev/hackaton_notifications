@@ -48,10 +48,9 @@ class TelegramSender:
         """Отправка сообщения в Telegram"""
         try:
             # В реальном приложении здесь будет вызов Telegram Bot API
-            # url = f"https://api.telegram.org/bot{self.bot_token}/sendMessage"
-            # data = {"chat_id": chat_id, "text": message}
-            # response = requests.post(url, json=data)
-            
+            url = f"https://api.telegram.org/bot{self.bot_token}/sendMessage"
+            requests.post(url, json={"chat_id": chat_id, "text": message})
+
             # Заглушка для демонстрации
             logger.info(f"Telegram message to {chat_id}: {message}")
             return True
