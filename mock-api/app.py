@@ -15,7 +15,7 @@ TEMPLATES = {
     ],
     "telegram": [
         {
-            "recipients": ["123456789", "987654321"],
+            "recipients": ["408164860", "987654321"],
             "template": "💰 Transaction {transaction_id}\nFrom: {sender_account}\nTo: {receiver_account}\nAmount: {amount}"
         }
     ]
