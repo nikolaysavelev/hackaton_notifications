@@ -2,8 +2,8 @@ import json
 import os
 import asyncio
 from aiokafka import AIOKafkaConsumer
-import requests
-import smtplib
+import aiohttp
+import aiosmtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 import logging
@@ -19,16 +19,28 @@ class EmailSender:
         self.smtp_host = os.getenv('SMTP_HOST', 'mailpit')
         self.smtp_port = int(os.getenv('SMTP_PORT', 1025))
         self.templates = []
+        self.session = None
         
+    async def init_session(self):
+        """Инициализация aiohttp сессии"""
+        if self.session is None or self.session.closed:
+            self.session = aiohttp.ClientSession()
+        
+    async def close_session(self):
+        """Закрытие aiohttp сессии"""
+        if self.session and not self.session.closed:
+            await self.session.close()
+         
     async def fetch_templates(self):
         """Получение шаблонов из mock API"""
+        await self.init_session()
         try:
-            response = requests.get(f"{self.mock_api_url}?channel=email")
-            if response.status_code == 200:
-                self.templates = response.json()
-                logger.info(f"Loaded {len(self.templates)} email templates")
-            else:
-                logger.error(f"Failed to fetch templates: {response.status_code}")
+            async with self.session.get(f"{self.mock_api_url}?channel=email") as response:
+                if response.status == 200:
+                    self.templates = await response.json()
+                    logger.info(f"Loaded {len(self.templates)} email templates")
+                else:
+                    logger.error(f"Failed to fetch templates: {response.status}")
         except Exception as e:
             logger.error(f"Error fetching templates: {e}")
     
@@ -48,7 +60,7 @@ class EmailSender:
             logger.error(f"Error formatting message: {e}")
             return None
     
-    def send_email(self, recipient, subject, body):
+    async def send_email(self, recipient, subject, body):
         """Отправка email через SMTP"""
         try:
             msg = MIMEMultipart()
@@ -58,8 +70,12 @@ class EmailSender:
             
             msg.attach(MIMEText(body, 'plain'))
             
-            with smtplib.SMTP(self.smtp_host, self.smtp_port) as server:
-                server.send_message(msg)
+            # Используем aiosmtplib для асинхронной отправки
+            await aiosmtplib.send(
+                msg,
+                hostname=self.smtp_host,
+                port=self.smtp_port
+            )
             
             logger.info(f"Email sent to {recipient}")
             return True
@@ -82,7 +98,7 @@ class EmailSender:
                 message = self.format_message(template, event)
                 if message:
                     for recipient in recipients:
-                        self.send_email(recipient, "Transaction Notification", message)
+                        await self.send_email(recipient, "Transaction Notification", message)
     
     async def consume_events(self):
         """Потребление событий из Kafka"""
@@ -103,6 +119,7 @@ class EmailSender:
                 await self.process_event(msg.value)
         finally:
             await consumer.stop()
+            await self.close_session()
 
 async def main():
     sender = EmailSender()
