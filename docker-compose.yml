@@ -67,7 +67,7 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: host.docker.internal:29092
       KAFKA_TOPIC: transactions
       MOCK_API_URL: http://mock-api:5000/notification
-      TELEGRAM_BOT_TOKEN: 7402997827:AAEnFe54mTGxqcF6X-n3490apur8yyOWN1g
+      TELEGRAM_BOT_TOKEN: 7402997827:AAE-RvgJNaKqoMe7efE_uUjF2494wP_U9bQ
     depends_on:
       - kafka
       - mock-api
