@@ -1,6 +1,11 @@
 import json
 from kafka import KafkaProducer
 import time
+import logging
+
+# Настройка логирования
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
 
 # Создаем Kafka producer
 producer = KafkaProducer(
@@ -39,12 +44,16 @@ messages = [
 ]
 
 # Отправляем сообщения
-for message in messages:
-    producer.send('transactions', message)
-    print(f"Sent: {message}")
+logger.info("Starting to send messages to Kafka")
+for i, message in enumerate(messages):
+    try:
+        producer.send('transactions', message)
+        logger.info(f"Sent message {i+1}: {message}")
+    except Exception as e:
+        logger.error(f"Failed to send message {i+1}: {e}")
 
 # Ждем немного и закрываем producer
 producer.flush()
 producer.close()
 
-print("All messages sent!")
+logger.info("All messages sent successfully!")

@@ -59,7 +59,6 @@ class TelegramSender:
     async def send_telegram_message(self, chat_id, message):
         """Отправка сообщения в Telegram"""
         try:
-            # В реальном приложении здесь будет вызов Telegram Bot API
             url = f"https://api.telegram.org/bot{self.bot_token}/sendMessage"
             data = {"chat_id": chat_id, "text": message}
             async with self.session.post(url, json=data) as response:
@@ -81,7 +80,6 @@ class TelegramSender:
             recipients = template_info['recipients']
             template = template_info['template']
             
-            # Проверяем, есть ли атрибуты из шаблона в событии
             template_attrs = [word.strip('{}') for word in template.split() if word.startswith('{')]
             has_matching_attrs = any(attr in event for attr in template_attrs)
             
