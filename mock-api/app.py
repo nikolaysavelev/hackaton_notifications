@@ -1,4 +1,9 @@
 from flask import Flask, request, jsonify
+import logging
+
+# Настройка логирования
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
 
@@ -15,7 +20,7 @@ TEMPLATES = {
     ],
     "telegram": [
         {
-            "recipients": ["123456789", "987654321"],
+            "recipients": ["408164860", "772739872"],
             "template": "💰 Transaction {transaction_id}\nFrom: {sender_account}\nTo: {receiver_account}\nAmount: {amount}"
         }
     ]
@@ -24,9 +29,13 @@ TEMPLATES = {
 @app.route('/notification', methods=['GET'])
 def get_notification():
     channel = request.args.get('channel')
+    logger.info(f"Received request for notification templates, channel: {channel}")
+    
     if channel not in TEMPLATES:
+        logger.warning(f"Invalid channel requested: {channel}")
         return jsonify({"error": "Invalid channel"}), 400
     
+    logger.info(f"Returning {len(TEMPLATES[channel])} templates for channel: {channel}")
     return jsonify(TEMPLATES[channel])
 
 if __name__ == '__main__':

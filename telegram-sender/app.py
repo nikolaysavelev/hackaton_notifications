@@ -2,7 +2,7 @@ import json
 import os
 import asyncio
 from aiokafka import AIOKafkaConsumer
-import requests
+import aiohttp
 import logging
 
 logging.basicConfig(level=logging.INFO)
@@ -15,16 +15,28 @@ class TelegramSender:
         self.mock_api_url = os.getenv('MOCK_API_URL', 'http://mock-api:5000/notification')
         self.bot_token = os.getenv('TELEGRAM_BOT_TOKEN', 'mock-token')
         self.templates = []
+        self.session = None
         
+    async def init_session(self):
+        """Инициализация aiohttp сессии"""
+        if self.session is None or self.session.closed:
+            self.session = aiohttp.ClientSession()
+        
+    async def close_session(self):
+        """Закрытие aiohttp сессии"""
+        if self.session and not self.session.closed:
+            await self.session.close()
+         
     async def fetch_templates(self):
         """Получение шаблонов из mock API"""
+        await self.init_session()
         try:
-            response = requests.get(f"{self.mock_api_url}?channel=telegram")
-            if response.status_code == 200:
-                self.templates = response.json()
-                logger.info(f"Loaded {len(self.templates)} telegram templates")
-            else:
-                logger.error(f"Failed to fetch templates: {response.status_code}")
+            async with self.session.get(f"{self.mock_api_url}?channel=telegram") as response:
+                if response.status == 200:
+                    self.templates = await response.json()
+                    logger.info(f"Loaded {len(self.templates)} telegram templates")
+                else:
+                    logger.error(f"Failed to fetch templates: {response.status}")
         except Exception as e:
             logger.error(f"Error fetching templates: {e}")
     
@@ -44,17 +56,18 @@ class TelegramSender:
             logger.error(f"Error formatting message: {e}")
             return None
     
-    def send_telegram_message(self, chat_id, message):
+    async def send_telegram_message(self, chat_id, message):
         """Отправка сообщения в Telegram"""
         try:
-            # В реальном приложении здесь будет вызов Telegram Bot API
-            # url = f"https://api.telegram.org/bot{self.bot_token}/sendMessage"
-            # data = {"chat_id": chat_id, "text": message}
-            # response = requests.post(url, json=data)
-            
-            # Заглушка для демонстрации
-            logger.info(f"Telegram message to {chat_id}: {message}")
-            return True
+            url = f"https://api.telegram.org/bot{self.bot_token}/sendMessage"
+            data = {"chat_id": chat_id, "text": message}
+            async with self.session.post(url, json=data) as response:
+                if response.status == 200:
+                    logger.info(f"Telegram message sent to {chat_id}")
+                    return True
+                else:
+                    logger.error(f"Failed to send telegram message to {chat_id}: {response.status}")
+                    return False
         except Exception as e:
             logger.error(f"Failed to send telegram message to {chat_id}: {e}")
             return False
@@ -67,7 +80,6 @@ class TelegramSender:
             recipients = template_info['recipients']
             template = template_info['template']
             
-            # Проверяем, есть ли атрибуты из шаблона в событии
             template_attrs = [word.strip('{}') for word in template.split() if word.startswith('{')]
             has_matching_attrs = any(attr in event for attr in template_attrs)
             
@@ -75,7 +87,7 @@ class TelegramSender:
                 message = self.format_message(template, event)
                 if message:
                     for recipient in recipients:
-                        self.send_telegram_message(recipient, message)
+                        await self.send_telegram_message(recipient, message)
     
     async def consume_events(self):
         """Потребление событий из Kafka"""
@@ -96,6 +108,7 @@ class TelegramSender:
                 await self.process_event(msg.value)
         finally:
             await consumer.stop()
+            await self.close_session()
 
 async def main():
     sender = TelegramSender()
